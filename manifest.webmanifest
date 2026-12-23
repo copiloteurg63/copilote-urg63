@@ -1,0 +1,31 @@
+{
+ "name": "Copilote Urg 63",
+ "short_name": "Copilote Urg 63",
+ "lang": "fr",
+ "start_url": "./index.html",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#E8E8FC",
+ "theme_color": "#FFFFFF",
+ "description": "Outil personnel d’aide cognitive : minuteur de RCP, médicaments, check-lists, protocoles, calculateur, accouchement. À valider, ne remplace ni le référentiel ni la prescription.",
+ "icons": [
+  {
+   "src": "icons/icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icons/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icons/icon-512-maskable.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

@@ -1,19 +1,30 @@
-/* Service worker de Copilote Urg 63, version 2.35.5 (empreinte 6aff514730). Tout le site est mis en cache à l'installation ;
-   les pages se servent d'abord depuis le cache (hors ligne) puis se mettent à jour en arrière-plan ; aucun rechargement forcé. */
-var CACHE = "smur63-2.35.5-6aff514730";
-var FICHIERS = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-512-maskable.png", "./icons/apple-touch-icon.png"];
-self.addEventListener("install", function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FICHIERS); }).then(function () { return self.skipWaiting(); })); });
-self.addEventListener("activate", function (e) { e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); })); }).then(function () { return self.clients.claim(); })); });
-self.addEventListener("fetch", function (e) {
-  var req = e.request; if (req.method !== "GET") return;
-  var url = new URL(req.url);
-  var police = url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com";
-  if (url.origin !== self.location.origin && !police) return;
-  var cle = req.mode === "navigate" ? "./index.html" : req;
-  e.respondWith(caches.open(CACHE).then(function (c) {
-    return c.match(cle).then(function (enCache) {
-      var reseau = fetch(req).then(function (rep) { if (rep && (rep.ok || rep.type === "opaque")) c.put(cle, rep.clone()); return rep; }).catch(function () { return enCache; });
-      return enCache || reseau;
-    });
-  }));
+/* Service worker de Copilote Urg 63, accès par numéro. Ne garde que le programme et le contenu chiffré (WEB-2).
+   Une version nouvelle s'installe en arrière-plan et sert à l'ouverture suivante, jamais pendant l'usage. */
+const VERSION = "2.35.5-3b05c0fb57", CACHE = "copilote-numero-" + VERSION, FICHIERS = ["./", "assets/AssetManifest.bin", "assets/AssetManifest.bin.json", "assets/FontManifest.json", "assets/NOTICES", "assets/assets/bloc.v2.txt", "assets/assets/fond.jpg", "assets/fonts/LICENCES.txt", "assets/fonts/MaterialIcons-Regular.otf", "assets/fonts/NotoColorEmoji.ttf", "assets/fonts/NotoSansSymbols.ttf", "assets/fonts/Roboto-Bold.ttf", "assets/fonts/Roboto-Italic.ttf", "assets/fonts/Roboto-Medium.ttf", "assets/fonts/Roboto-Regular.ttf", "assets/shaders/ink_sparkle.frag", "assets/shaders/stretch_effect.frag", "favicon.png", "flutter_bootstrap.js", "icons/Icon-192.png", "icons/Icon-512.png", "icons/Icon-maskable-192.png", "icons/Icon-maskable-512.png", "main.dart.js", "manifest.json"];
+const CHROMIUM = typeof ImageDecoder !== "undefined" && typeof Intl !== "undefined" && typeof Intl.v8BreakIterator !== "undefined";
+const MOTEUR = CHROMIUM ? "canvaskit/chromium/" : "canvaskit/";
+const anciens = (ks) => ks.filter((k) => k.startsWith("smur63-"));
+self.addEventListener("install", (e) => e.waitUntil((async () => {
+  const c = await caches.open(CACHE);
+  await c.addAll([...FICHIERS, MOTEUR + "canvaskit.js", MOTEUR + "canvaskit.wasm"].map((f) => new Request(f, { cache: "reload" })));
+  // l'ancien site, ouvert par phrase, est remplacé tout de suite
+  if (anciens(await caches.keys()).length) await self.skipWaiting();
+})()));
+self.addEventListener("activate", (e) => e.waitUntil((async () => {
+  const ks = await caches.keys();
+  await Promise.all(ks.filter((k) => (k.startsWith("copilote-numero-") || k.startsWith("smur63-")) && k !== CACHE).map((k) => caches.delete(k)));
+  await self.clients.claim();
+})()));
+self.addEventListener("fetch", (e) => {
+  const u = new URL(e.request.url), base = new URL(self.registration.scope);
+  if (e.request.method !== "GET" || u.origin !== base.origin || !u.pathname.startsWith(base.pathname)) return;
+  if (u.pathname.startsWith(base.pathname + "contenu/")) return; // canal de mise à jour : toujours le réseau
+  e.respondWith((async () => {
+    const c = await caches.open(CACHE);
+    const garde = await c.match(e.request.mode === "navigate" ? "./" : e.request, { ignoreSearch: true });
+    if (garde) return garde;
+    const r = await fetch(e.request);
+    if (r.ok && r.type === "basic") c.put(e.request, r.clone());
+    return r;
+  })());
 });
